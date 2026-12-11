@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.ytimg.com https://*.googleusercontent.com; object-src 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Instinct Console</title>
+  <link rel="stylesheet" href="desk.css">
+  <script defer src="desk.js"></script>
+</head>
+<body>
+  <svg class="sprite" hidden aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2"></path>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M7.5 5.4c0-.9 1-1.45 1.78-.98l10.2 6.1a1.14 1.14 0 0 1 0 1.96l-10.2 6.1A1.14 1.14 0 0 1 7.5 17.6V5.4Z"></path>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor">
+      <rect x="6.5" y="5" width="4" height="14" rx="1.2"></rect>
+      <rect x="13.5" y="5" width="4" height="14" rx="1.2"></rect>
+    </symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 6v12"></path>
+      <path d="M17.5 6.2 9.5 12l8 5.8V6.2Z" fill="currentColor"></path>
+    </symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M18 6v12"></path>
+      <path d="M6.5 6.2 14.5 12l-8 5.8V6.2Z" fill="currentColor"></path>
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4.5" width="18" height="12" rx="2"></rect>
+      <path d="M8.5 20h7M12 16.5V20"></path>
+    </symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 4v16M12 4v16M19 4v16"></path>
+      <circle cx="5" cy="9" r="2.2" fill="#0f1318"></circle>
+      <circle cx="12" cy="15" r="2.2" fill="#0f1318"></circle>
+      <circle cx="19" cy="8" r="2.2" fill="#0f1318"></circle>
+    </symbol>
+    <symbol id="i-midi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <circle cx="8.5" cy="11" r="1" fill="currentColor" stroke="none"></circle>
+      <circle cx="12" cy="9" r="1" fill="currentColor" stroke="none"></circle>
+      <circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"></circle>
+      <path d="M10 16h4"></path>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="6.5"></circle>
+      <path d="m16 16 4.2 4.2"></path>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"></path>
+    </symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-8.2Z"></path>
+      <path d="M9.5 20.5v-5.5h5v5.5"></path>
+    </symbol>
+    <symbol id="i-crate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 7.5h16M6.5 4.5h11"></path>
+      <rect x="3.5" y="7.5" width="17" height="12" rx="2"></rect>
+      <circle cx="12" cy="13.5" r="2.8"></circle>
+    </symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 12H5.5M11 6.5 5.5 12l5.5 5.5"></path>
+    </symbol>
+
+    <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13 3 5.5 13.2h5.6L10.5 21 18.5 10.6h-5.7L13 3Z"></path>
+    </symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand-group">
+      <strong class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-brand"></use></svg></span>
+        <span>INSTINCT</span>
+        <em>CONSOLE</em>
+      </strong>
+      <span class="midi-pill" id="midi-pill" role="status">
+        <i class="led" aria-hidden="true"></i>
+        <span id="device">Controle pelo mouse</span>
+      </span>
+
+    </div>
+
+    <nav class="page-nav" aria-label="Navegação principal">
+      <button type="button" id="tab-desk" aria-controls="workspace" aria-pressed="true">Mesa</button>
+      <button type="button" id="tab-settings" aria-controls="settings" aria-pressed="false">
+        <svg aria-hidden="true"><use href="#i-sliders"></use></svg>Configurações
+      </button>
+    </nav>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <section class="console" aria-label="Mesa de mixagem">
+      <article id="a" class="deck" data-deck="0"></article>
+
+      <aside class="mixer" aria-label="Mixer central de 2 canais">
+        <div class="mixer-top">
+          <div class="eq-col" data-channel="0" aria-label="Equalizador do Deck A"></div>
+          <div class="fader-col" id="strip-a"></div>
+          <div class="vu-bridge" aria-label="Medidores de nível A e B">
+            <div class="vu-labels"><span class="ch-a">A</span><span class="ch-b">B</span></div>
+            <div class="meters">
+              <div class="meter-col" data-meter="0"><i></i></div>
+              <div class="meter-col" data-meter="1"><i></i></div>
+            </div>
+          </div>
+          <div class="fader-col" id="strip-b"></div>
+          <div class="eq-col" data-channel="1" aria-label="Equalizador do Deck B"></div>
+        </div>
+
+        <div class="cross-box">
+          <div class="cross-rail">
+            <b class="ch-a">A</b>
+            <div class="cross-track">
+              <span class="cross-center" aria-hidden="true"></span>
+              <input id="cross" type="range" min="0" max="100" value="50" aria-label="Crossfader (duplo-clique centraliza)" title="Crossfader · duplo-clique centraliza · atalhos [  \  ]">
+            </div>
+            <b class="ch-b">B</b>
+          </div>
+        </div>
+      </aside>
+
+      <article id="b" class="deck" data-deck="1"></article>
+    </section>
+
+    <section class="library" aria-label="Biblioteca musical">
+      <div class="tools">
+        <div class="nav-tabs">
+          <button type="button" id="tab-fast" class="tab-btn" title="Busca instantânea nativa e fila de preparo sem recarregar o site">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"></use></svg>
+            <span>Busca &amp; Fila</span>
+            <em id="crate-count" class="count-pill" hidden>0</em>
+          </button>
+          <button type="button" id="home" class="tab-btn is-active">
+            <svg class="icon-home" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"></use></svg>
+            <svg class="icon-back" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-back"></use></svg>
+            <span id="home-label">Explorar YTM</span>
+          </button>
+          <button type="button" id="saved" class="tab-btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-crate"></use></svg>
+            <span>Minha biblioteca</span>
+          </button>
+          <span id="view-badge" class="view-badge" hidden></span>
+        </div>
+
+        <form id="search-form" class="search-bar">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="query" type="text" autocomplete="off" spellcheck="false" aria-label="Buscar música" placeholder="Buscar música ou artista…">
+          <button type="button" id="clear-query" class="clear-btn" aria-label="Limpar busca" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+          <button type="submit" class="search-submit">Buscar</button>
+        </form>
+
+      </div>
+
+      <div id="fast-panel" class="fast-panel" hidden>
+        <div class="fast-col fast-results-col">
+          <div class="fast-head">
+            <strong id="fast-status">Busca Instantânea · digite uma faixa acima</strong>
+          </div>
+          <div id="fast-results" class="fast-list" role="list"></div>
+        </div>
+        <div class="fast-col fast-crate-col">
+          <div class="fast-head">
+            <div class="queue-tabs" role="group" aria-label="Filas de reprodução">
+              <button type="button" id="queue-a">Fila A <span>0</span></button>
+              <button type="button" id="queue-b">Fila B <span>0</span></button>
+            </div>
+            <button type="button" id="play-queue" class="mini-btn" hidden>Tocar fila</button>
+            <button type="button" id="clear-crate" class="mini-btn" hidden>Limpar</button>
+          </div>
+          <div id="crate-list" class="fast-list" role="list"></div>
+        </div>
+      </div>
+
+      <div id="catalog" aria-label="Catálogo do YouTube Music"></div>
+    </section>
+  </main>
+
+  <main id="settings" hidden aria-labelledby="settings-title">
+    <div class="settings-body">
+      <h1 id="settings-title">Configurações</h1>
+      <section class="settings-group">
+        <h2>Controladora</h2>
+        <div>
+          <div class="setting">
+            <div><b>Conexão MIDI</b><small id="midi-detail">Procurando controladora…</small></div>
+            <button type="button" id="midi" class="top-btn">
+              <svg aria-hidden="true"><use href="#i-midi"></use></svg><span id="midi-label">Detectar MIDI</span>
+            </button>
+          </div>
+          <label class="setting">
+            <span>Modo da jog wheel</span>
+            <select id="wheel">
+              <option value="both">Tempo + scratch</option>
+              <option value="time">Só tempo</option>
+              <option value="scratch">Só scratch</option>
+              <option value="off">Desligada</option>
+            </select>
+          </label>
+          <label class="setting">
+            <span>Tempo por volta completa</span>
+            <select id="sensitivity">
+              <option value="12">12 segundos</option>
+              <option value="32">32 segundos</option>
+              <option value="64">64 segundos</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h2>Reprodução</h2>
+        <div>
+          <label class="setting">
+            <div><b>Proteger decks em reprodução</b><small>Pause o deck antes de carregar outra faixa, mesmo com o volume fechado.</small></div>
+            <input type="checkbox" id="protect">
+          </label>
+          <label class="setting"><span>Perguntar em qual deck carregar a faixa</span><input type="checkbox" id="choose"></label>
+          <label class="setting">
+            <span>Deck padrão</span>
+            <select id="target"><option value="0">Deck A</option><option value="1">Deck B</option></select>
+          </label>
+          <div class="setting">
+            <div><b>Reprodução automática</b><small>Continuar com recomendações do YouTube Music quando a fila acabar.</small></div>
+            <div class="auto-options">
+              <label class="switch-pill"><input type="checkbox" id="auto-a">Deck A</label>
+              <label class="switch-pill"><input type="checkbox" id="auto-b">Deck B</label>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h2>YouTube Music</h2>
+        <div>
+          <div class="setting">
+            <div><b>Biblioteca do site</b><small>Ao suspender, a busca e os decks continuam disponíveis.</small></div>
+            <button type="button" id="hibernate-ytm" class="top-btn" aria-pressed="false">Suspender YTM</button>
+          </div>
+          <div class="setting">
+            <div><b>Plugins do MuMusic</b><small>Aplicados aos dois decks.</small></div>
+            <button type="button" id="plugins" class="top-btn"><span>Plugins</span></button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <template id="deck-tpl">
+    <div class="deckhead">
+      <b class="badge"></b>
+      <span class="state-pill">
+        <i class="state-led" aria-hidden="true"></i>
+        <span class="state">EM ESPERA</span>
+      </span>
+      <div class="deck-actions">
+        <button type="button" class="view-btn" aria-pressed="false" disabled title="Exibir ou ocultar o player do YouTube Music deste deck">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"></use></svg>
+          <span class="view-label">Ver player</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="deck-body">
+      <button type="button" class="platter" title="Jog wheel · arraste em círculo para buscar ou fazer scratch, ou use as setas">
+        <span class="platter-rotor">
+          <span class="cover"></span>
+          <span class="spindle" aria-hidden="true"></span>
+        </span>
+      </button>
+
+      <div class="deck-stack">
+        <div class="screen">
+          <div class="track-meta">
+            <h1>Deck vazio</h1>
+            <small>Carregue uma faixa da biblioteca abaixo</small>
+          </div>
+          <div class="time">
+            <time class="t-current">0:00</time>
+            <span class="t-sep" aria-hidden="true">/</span>
+            <time class="t-duration">0:00</time>
+          </div>
+        </div>
+
+        <div class="wave-box">
+          <canvas height="40"></canvas>
+          <span class="cue-mark" hidden><i>CUE</i></span>
+          <input class="timeline" type="range" min="0" max="1000" value="0" aria-label="Posição na música">
+        </div>
+
+        <div class="transport">
+          <button type="button" class="pad play" disabled>
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"></use></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"></use></svg>
+            <span class="play-label">Tocar</span>
+          </button>
+          <button type="button" class="pad cue" disabled>
+            <span class="cue-text">CUE</span>
+            <em class="cue-time" hidden>0:00</em>
+          </button>
+          <button type="button" class="pad icon-pad prev" disabled title="Faixa anterior" aria-label="Faixa anterior">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prev"></use></svg>
+          </button>
+          <button type="button" class="pad icon-pad next" disabled title="Próxima faixa" aria-label="Próxima faixa">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-next"></use></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <label class="volume">
+      <span class="vol-tag">A</span>
+      <input type="range" min="0" max="100" value="80">
+      <output>80%</output>
+    </label>
+  </template>
+
+  <dialog id="pick" aria-labelledby="pick-title">
+    <header class="pick-head">
+      <h2 id="pick-title">Carregar em qual deck?</h2>
+      <button type="button" id="dismiss" class="icon-close" aria-label="Cancelar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </header>
+    <div class="pick-track">
+      <img alt="" width="88" height="52">
+      <strong></strong>
+    </div>
+    <form method="dialog" class="pick-choices">
+      <button type="submit" value="0" class="pick-card pick-a">
+        <b>DECK A</b>
+        <span></span>
+        <small></small>
+      </button>
+      <button type="submit" value="1" class="pick-card pick-b">
+        <b>DECK B</b>
+        <span></span>
+        <small></small>
+      </button>
+    </form>
+  </dialog>
+</body>
+</html>

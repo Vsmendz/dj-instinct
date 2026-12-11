@@ -1,0 +1,50 @@
+*{box-sizing:border-box}body{margin:0;background:#101213;color:#f2f2ef;font:16px Inter,"Segoe UI",sans-serif}header{display:flex;align-items:center;justify-content:space-between;padding:15px max(5vw,20px);border-bottom:1px solid #34393b;background:#16191a}header strong{font-size:22px;letter-spacing:-1px}header i{font: bold 28px monospace;color:#bef276;vertical-align:middle;margin-right:7px}main{max-width:1200px;margin:auto;padding:25px 4vw 50px}.heading,.deckhead,.transport,.rail,.station{display:flex;align-items:center;justify-content:space-between;gap:14px}.heading span,.state,p,small{color:#bbc4c4;font-size:14px}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.06em;margin:10px 0 22px}h2{margin:0;font-size:22px;letter-spacing:-.04em}#decks{display:grid;grid-template-columns:1fr 1fr;gap:14px}section{background:#1a1e20;border:1px solid #353b3d;border-radius:14px;padding:20px;min-width:0}.deck{--accent:#bef276}.deck:nth-child(2){--accent:#a7b6ff}.letter,.rail b{font:700 12px monospace;color:var(--accent,#bef276);letter-spacing:.1em}.title{margin:12px 0}.stage{height:205px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse at center,#353a3a,#111516 73%);border-radius:7px}.disc{width:182px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle,transparent 0 2px,#ffffff0c 3px 4px),conic-gradient(#131617,#535957,#171a1c,#343938,#101313,#535957,#131617);box-shadow:0 5px 15px #080909}.disc i{width:32%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#171b1c 0 7%,transparent 8%),linear-gradient(50deg,var(--accent) 60%,#1d2527 60% 68%,var(--accent) 68%)}.on .disc{animation:spin 3s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}iframe{width:100%;height:100%;border:0}.transport{margin-top:14px}.transport label{display:flex;align-items:center;gap:8px;font-size:13px}.transport input{width:clamp(65px,9vw,140px)}input[type=range]{accent-color:var(--accent,#d2e5a9);cursor:pointer}.mix{display:flex;align-items:center;gap:20px;margin:14px 0}.mix label{margin-left:auto;color:#bec5c5}.rail{width:50%}.rail input{width:100%}.rail b:last-child{color:#a7b6ff}button,select,input[type=url]{font:inherit;color:inherit;border:1px solid #485052;background:#262c2d;border-radius:7px;padding:9px 12px}button,select{cursor:pointer}button:hover{background:#374042}.play{background:var(--accent);color:#121718;font-weight:700;min-width:94px}.play:hover{filter:brightness(.92);background:var(--accent)}form{display:flex;gap:8px}input[type=url]{min-width:0;flex:1;background:#121617}.station{padding:11px 0;border-top:1px solid #353b3d}.station span{flex:1}.station button{font-size:12px}.station small{margin-left:10px}#stations{margin:16px 0 6px}a{color:#c6dda9;font-size:14px}small:not(:empty){display:inline-block;margin-top:6px}@media(max-width:720px){#decks{grid-template-columns:1fr}.heading,.mix{flex-wrap:wrap}.heading{margin-bottom:14px}.heading h1{margin-bottom:0}.rail{flex:1}.station small{display:block;margin:0}form{flex-wrap:wrap}input[type=url]{flex-basis:100%}}
+/* Frente de alumínio e pratos de vinil da mesa Instinct. */
+body {
+  background: #d2d4ce;
+  color: #202627;
+  font-family: "Bahnschrift", "Segoe UI", sans-serif;
+}
+header { background: #232a2b; color: #f6f4e9; border: 0; }
+header i { color: #f3b86d; }
+main { max-width: 1180px; }
+h1 { font-family: "Bahnschrift Condensed", "Arial Narrow", sans-serif; font-weight: 650; }
+.heading span, p, small { color: #434d50; }
+#decks { gap: 3px; background: #495051; border: 3px solid #495051; border-radius: 12px; overflow: hidden; }
+section { background: #ebece5; border: 0; border-radius: 5px; }
+.deck { --accent: #ffbf72; background: #252e31; color: #faf8ed; border-radius: 0; padding: clamp(16px,2.5vw,32px); }
+.deck:nth-child(2) { --accent: #9bdad8; }
+.letter { color: var(--accent); font-size: 15px; }
+.title { font-size: clamp(25px,3vw,37px); overflow-wrap: anywhere; }
+.stage { height: clamp(212px,22vw,264px); border: 1px solid #465052; background: #192022; }
+.disc {
+  width: min(88%,224px); border: 5px double #8c9390;
+  animation: spin 3s linear infinite paused;
+}
+.on .disc { animation-play-state: running; }
+.disc i { width: 38%; box-shadow: 0 0 0 5px #15191a; }
+.state { color: #c2c9c8; }
+.on .state { color: var(--accent); }
+.level { min-width: 4ch; font-variant-numeric: tabular-nums; }
+.mix { background: #394449; color: white; padding: 22px clamp(16px,3vw,40px); }
+.mix label { color: #f1f0e7; }
+.rail { padding: 12px; background: #252e31; border-radius: 4px; }
+.rail b { color: #ffbf72; }
+.rail b:last-child { color: #9bdad8; }
+button,select,input[type=url] { color: #fff; }
+button { transition: transform 120ms ease-out, background-color 140ms ease-out; }
+button:active { transform: scale(.97); }
+:focus-visible { outline: 3px solid #268da5; outline-offset: 3px; }
+.station { border-color: #b8bfbc; }
+a { color: #255b67; }
+#plugins { margin: 6px 10px; }
+@media(max-width:480px) {
+  .transport { flex-wrap: wrap; }
+  .mix label { margin-left: 0; }
+  .rail { flex-basis: 100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .disc,.on .disc { animation: none; }
+  button { transition: none; }
+  button:active { transform: none; }
+}

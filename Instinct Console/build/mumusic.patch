@@ -1,0 +1,725 @@
+diff --git a/electron-builder.yml b/electron-builder.yml
+index e911a3e..ec3ebb6 100644
+--- a/electron-builder.yml
++++ b/electron-builder.yml
+@@ -1,5 +1,5 @@
+-appId: "com.github.th-ch.\u0079\u006f\u0075\u0074\u0075\u0062\u0065\u002d\u006d\u0075\u0073\u0069\u0063"
+-productName: "\u0059\u006f\u0075\u0054\u0075\u0062\u0065\u0020\u004d\u0075\u0073\u0069\u0063"
++appId: local.mumusic.dj
++productName: MuMusic DJ
+ files:
+   - '!*'
+   - dist
+@@ -114,3 +114,4 @@ snap:
+         interface: mpris
+ directories:
+   output: ./pack/
++
+diff --git a/package.json b/package.json
+index d80b715..cb3dcff 100644
+--- a/package.json
++++ b/package.json
+@@ -1,8 +1,8 @@
+ {
+ 
+-  "name": "\u0079\u006f\u0075\u0074\u0075\u0062\u0065\u002d\u006d\u0075\u0073\u0069\u0063",
+-  "desktopName": "com.github.th-ch.\u0079\u006f\u0075\u0074\u0075\u0062\u0065\u002d\u006d\u0075\u0073\u0069\u0063",
+-  "productName": "\u0059\u006f\u0075\u0054\u0075\u0062\u0065\u0020\u004d\u0075\u0073\u0069\u0063",
++  "name": "mumusic-dj",
++  "desktopName": "mumusic-dj",
++  "productName": "MuMusic DJ",
+   "version": "3.12.1",
+   "description": "\u0059\u006f\u0075\u0054\u0075\u0062\u0065\u0020\u004d\u0075\u0073\u0069\u0063 Desktop App - including custom plugins",
+   "main": "./dist/main/index.js",
+diff --git a/src/config/defaults.ts b/src/config/defaults.ts
+index 3da6404..f33d159 100644
+--- a/src/config/defaults.ts
++++ b/src/config/defaults.ts
+@@ -54,7 +54,7 @@ export const defaultConfig: DefaultConfig = {
+   'options': {
+     tray: false,
+     appVisible: true,
+-    autoUpdates: true,
++    autoUpdates: false,
+     alwaysOnTop: false,
+     hideMenu: false,
+     hideMenuWarned: false,
+diff --git a/src/index.ts b/src/index.ts
+index 0eb1027..a4098c8 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -10,6 +10,7 @@ import {
+ import { deepmerge } from 'deepmerge-ts';
+ import {
+   BrowserWindow,
++  WebContentsView,
+   app,
+   screen,
+   globalShortcut,
+@@ -65,6 +66,8 @@ let mainWindow: Electron.BrowserWindow | null;
+ electronUpdater.autoUpdater.autoDownload = false;
+ 
+ const gotTheLock = app.requestSingleInstanceLock();
++const consoleHost = process.env.INSTINCT_PLUGIN_HOST === '1';
++let consolePlayerView: WebContentsView | undefined;
+ if (!gotTheLock) {
+   app.exit();
+ }
+@@ -367,6 +370,7 @@ async function createMainWindow() {
+     backgroundColor: '#000',
+     show: false,
+     webPreferences: {
++      ...(consoleHost ? { partition: 'persist:music', backgroundThrottling: false } : {}),
+       contextIsolation: true,
+       preload: path.join(__dirname, '..', 'preload', 'preload.cjs'),
+       ...(isTesting()
+@@ -380,7 +384,15 @@ async function createMainWindow() {
+     ...decorations,
+   };
+ 
+-  const win = new BrowserWindow(electronWindowSettings);
++  const win = new BrowserWindow(consoleHost
++    ? { ...electronWindowSettings, webPreferences: { sandbox: true } }
++    : electronWindowSettings);
++  if (consoleHost) {
++    // The plugin API targets a BrowserWindow. Its player lives in a detachable
++    // view so that opening the deck never creates another playback session.
++    consolePlayerView = new WebContentsView({ webPreferences: electronWindowSettings.webPreferences });
++    Object.defineProperty(win, 'webContents', { value: consolePlayerView.webContents });
++  }
+ 
+   await initHook(win);
+   initTheme(win);
+@@ -490,12 +502,23 @@ async function createMainWindow() {
+   });
+ 
+   win.once('ready-to-show', () => {
+-    if (config.get('options.appVisible')) {
++    if (!consoleHost && config.get('options.appVisible')) {
+       win.show();
+     }
+   });
+ 
+-  removeContentSecurityPolicy();
++  removeContentSecurityPolicy(win.webContents.session as BetterSession);
++  if (consoleHost) {
++    const enabled = () => (config.get('plugins')['do-not-track'] as Partial<PluginConfig> | undefined)?.enabled !== false;
++    ipcMain.on('instinct:adblock-enabled', event => { event.returnValue = enabled(); });
++    const musicSession = win.webContents.session;
++    musicSession.registerPreloadScript({ type: 'frame', id: 'instinct-adblock',
++      filePath: path.join(app.getAppPath(), 'adblock-preload.cjs') });
++    musicSession.webRequest.onBeforeRequest({urls:[
++      '*://*.doubleclick.net/*', '*://*.googlesyndication.com/*',
++      '*://*.googleadservices.com/*', '*://*.youtube.com/pagead/*', '*://*.youtube.com/api/stats/ads*',
++    ]}, (_details, callback) => callback({cancel: enabled()}));
++  }
+ 
+   win.webContents.on('dom-ready', () => {
+     if (useInlineMenu && is.windows()) {
+@@ -672,7 +695,7 @@ app.whenReady().then(async () => {
+   }
+ 
+   // Register appID on windows
+-  if (is.windows()) {
++  if (!consoleHost && is.windows()) {
+     const appID =
+       'com.github.th-ch.\u0079\u006f\u0075\u0074\u0075\u0062\u0065\u002d\u006d\u0075\u0073\u0069\u0063';
+     app.setAppUserModelId(appID);
+@@ -765,9 +788,16 @@ app.whenReady().then(async () => {
+     }
+   });
+ 
++  if (consoleHost) {
++    config.set('plugins.hercules-dj.enabled', false);
++  }
+   mainWindow = await createMainWindow();
+   await setApplicationMenu(mainWindow);
+   await refreshMenu(mainWindow);
++  if (consoleHost) {
++    app.emit('instinct-plugin-host', mainWindow, consolePlayerView);
++    return;
++  }
+   setUpTray(app, mainWindow);
+ 
+   setupProtocolHandler(mainWindow);
+diff --git a/src/menu.ts b/src/menu.ts
+index cae1257..48bb8b9 100644
+--- a/src/menu.ts
++++ b/src/menu.ts
+@@ -152,6 +152,7 @@ export const mainMenuTemplate = async (
+ 
+   return [
+     {
++      id: 'mumusic-plugins',
+       label: t('main.menu.plugins.label'),
+       submenu: pluginMenus,
+     },
+diff --git a/src/plugins/do-not-track/index.ts b/src/plugins/do-not-track/index.ts
+index 84b9b7c..b38c7eb 100644
+--- a/src/plugins/do-not-track/index.ts
++++ b/src/plugins/do-not-track/index.ts
+@@ -46,7 +46,7 @@ export default createPlugin({
+   description: () => t('plugins.do-not-track.description'),
+   restartNeeded: false,
+   config: {
+-    enabled: false,
++    enabled: true,
+     cache: true,
+     blocker: blockers.InPlayer,
+     additionalBlockLists: [],
+@@ -122,6 +122,7 @@ export default createPlugin({
+     async start({ getConfig }) {
+       const config = await getConfig();
+ 
++      if (process.env.INSTINCT_PLUGIN_HOST === '1' && config.blocker === blockers.InPlayer) return;
+       if (config.blocker === blockers.InPlayer && !isInjected()) {
+         inject(contextBridge);
+         await webFrame.executeJavaScript(this.script);
+@@ -130,6 +131,7 @@ export default createPlugin({
+       }
+     },
+     async onConfigChange(newConfig) {
++      if (process.env.INSTINCT_PLUGIN_HOST === '1' && newConfig.blocker === blockers.InPlayer) return;
+       if (newConfig.blocker === blockers.InPlayer && !isInjected()) {
+         inject(contextBridge);
+         await webFrame.executeJavaScript(this.script);
+diff --git a/src/plugins/hercules-dj/backend.ts b/src/plugins/hercules-dj/backend.ts
+new file mode 100644
+index 0000000..cb195b9
+--- /dev/null
++++ b/src/plugins/hercules-dj/backend.ts
+@@ -0,0 +1,26 @@
++import { webFrameMain } from 'electron';
++import type { WebFrameMain } from 'electron';
++import { installEffects } from './effects';
++import processor from './vinyl.js?raw';
++import type { BackendContext } from '@/types/contexts';
++
++let detach: (() => void) | undefined;
++
++export const backend = {
++  start({ window }: BackendContext<{ enabled: boolean }>) {
++    const contents = window.webContents;
++    const code = `(${installEffects.toString()})(${JSON.stringify(processor)})`;
++    function install(frame?: WebFrameMain | null) {
++      if (!frame || !frame.parent || !frame.url.startsWith('https://www.youtube.com/embed/')) return;
++      if (new URL(frame.parent.url).origin !== 'https://music.youtube.com') return;
++      void frame.executeJavaScript(code).catch(() => { /* Navigation can dispose a frame. */ });
++    }
++    const finished = (_: unknown, main: boolean, pid: number, rid: number) => {
++      if (!main) install(webFrameMain.fromId(pid, rid));
++    };
++    contents.on('did-frame-finish-load', finished);
++    contents.mainFrame.frames.forEach(install);
++    detach = () => { contents.off('did-frame-finish-load', finished); };
++  },
++  stop() { detach?.(); detach = undefined; },
++};
+diff --git a/src/plugins/hercules-dj/effects.js b/src/plugins/hercules-dj/effects.js
+new file mode 100644
+index 0000000..2c7119e
+--- /dev/null
++++ b/src/plugins/hercules-dj/effects.js
+@@ -0,0 +1,59 @@
++// Executed in each YouTube embed. Audio stays in its own player and origin.
++export function installEffects(processor) {
++  if (window.herculesEffectsInstalled) return;
++  window.herculesEffectsInstalled = true;
++  const origin = 'https://music.youtube.com';
++  const reply = state => parent.postMessage({herculesAudio:state}, origin);
++  let context, filters, vinyl, media, building;
++  let settings = [0, 0, 0];
++  function equalize() {
++    filters?.forEach((f,i) => f.gain.setTargetAtTime(settings[i], context.currentTime, 0.015));
++  }
++  async function attach() {
++    const video = document.querySelector('video');
++    if (!video || !settings.some(v => v !== 0) && !context && video.paused) return;
++    context ??= new AudioContext({latencyHint:'interactive'});
++    if (context.state !== 'running') await context.resume();
++    if (!filters) {
++      filters = ['lowshelf','peaking','highshelf'].map((type,i) => {
++        const node = context.createBiquadFilter();
++        node.type = type;
++        node.frequency.value = [250,1100,4200][i];
++        node.Q.value = 0.75;
++        return node;
++      });
++      filters[0].connect(filters[1]).connect(filters[2]).connect(context.destination);
++      equalize();
++      const url = URL.createObjectURL(new Blob([processor], {type:'text/javascript'}));
++      try {
++        await context.audioWorklet.addModule(url);
++        vinyl = new AudioWorkletNode(context, 'hercules-vinyl', {outputChannelCount:[2]});
++        vinyl.connect(filters[0]);
++      } finally { URL.revokeObjectURL(url); }
++    }
++    if (media?.mediaElement !== video) {
++      const next = context.createMediaElementSource(video);
++      next.connect(vinyl || filters[0]);
++      media?.disconnect();
++      media = next;
++    }
++    reply(vinyl ? 'ready' : 'eq-only');
++  }
++  function ensure() {
++    building ??= attach().catch(() => reply('error')).finally(() => { building = undefined; });
++  }
++  let enabled = false;
++  document.addEventListener('playing', () => { if (enabled) ensure(); },true);
++  window.addEventListener('message', e => {
++    if (e.origin !== origin || e.source !== parent || !e.data?.herculesDeck) return;
++    const {bands, speed} = e.data;
++    if (Array.isArray(bands) && bands.length === 3 && bands.every(Number.isFinite)) {
++      enabled = true;
++      settings = bands.map(v => Math.min(12,Math.max(-24,v)));
++      equalize();
++      ensure();
++    }
++    if (Number.isFinite(speed)) vinyl?.port.postMessage(Math.max(-4,Math.min(4,speed)));
++  });
++  reply('hello');
++}
+diff --git a/src/plugins/hercules-dj/index.ts b/src/plugins/hercules-dj/index.ts
+new file mode 100644
+index 0000000..1215b03
+--- /dev/null
++++ b/src/plugins/hercules-dj/index.ts
+@@ -0,0 +1,12 @@
++import { createPlugin } from '@/utils';
++import { start, stop } from './mesa';
++import { backend } from './backend';
++
++export default createPlugin({
++  name: () => 'Mesa DJ · Hercules Instinct',
++  description: () => 'Carrega músicas da busca e das playlists em dois decks com controle MIDI.',
++  config: { enabled: true },
++  restartNeeded: false,
++  renderer: { start, stop },
++  backend,
++});
+diff --git a/src/plugins/hercules-dj/mesa.js b/src/plugins/hercules-dj/mesa.js
+new file mode 100644
+index 0000000..40c3f78
+--- /dev/null
++++ b/src/plugins/hercules-dj/mesa.js
+@@ -0,0 +1,268 @@
++const rows = 'ytmusic-responsive-list-item-renderer, ytmusic-playlist-shelf-renderer ytmusic-playlist-panel-video-renderer, ytmusic-playlist-panel-video-renderer, ytmusic-two-row-item-renderer';
++let active;
++let apiPromise;
++
++function playerApi() {
++  if (window.YT?.Player) return Promise.resolve(window.YT);
++  if (apiPromise) return apiPromise;
++  apiPromise = new Promise((resolve, reject) => {
++    const script = document.createElement('script');
++    script.src = 'https://www.youtube.com/iframe_api';
++    const timer = setInterval(() => {
++      if (window.YT?.Player) {
++        clearInterval(timer);
++        clearTimeout(deadline);
++        resolve(window.YT);
++      }
++    }, 100);
++    const fail = () => {
++      clearInterval(timer);
++      clearTimeout(deadline);
++      script.remove();
++      apiPromise = undefined;
++      reject(new Error('Player indisponível. Tente carregar a faixa novamente.'));
++    };
++    const deadline = setTimeout(fail, 15000);
++    script.onerror = fail;
++    document.head.append(script);
++  });
++  return apiPromise;
++}
++
++function track(row) {
++  const link = row.querySelector('a[href*="watch?v="],a[href*="/watch?"]');
++  const data = row.data || {};
++  const id = (link && new URL(link.href).searchParams.get('v')) ||
++    data.playlistItemData?.videoId || data.navigationEndpoint?.watchEndpoint?.videoId ||
++    data.videoId || data.overlay?.musicItemThumbnailOverlayRenderer?.content
++      ?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId;
++  if (!id || !/^[\w-]{11}$/.test(id)) return;
++  return { id, name: link?.textContent.trim() || row.querySelector('#song-title,#title,.title')?.textContent.trim() || 'Faixa selecionada' };
++}
++
++export function start() {
++  if (active || location.hostname !== 'music.youtube.com') return;
++  const prefsKey = 'hercules-dj-preferencias-v1';
++  let prefs = {};
++  try { prefs = JSON.parse(localStorage.getItem(prefsKey)) || {}; } catch { /* First run. */ }
++  const save = () => localStorage.setItem(prefsKey,JSON.stringify(prefs));
++  const host = document.createElement('div');
++  host.id = 'hercules-dj';
++  const root = host.attachShadow({mode:'open'});
++  root.innerHTML = `<style>
++    :host{position:fixed;right:14px;bottom:82px;z-index:2100;font:14px Roboto,Arial,sans-serif;color:#eef1ee}
++    button,input{font:inherit;accent-color:#c7ee99}button{cursor:pointer;background:#303736;color:white;border:1px solid #637064;border-radius:8px;padding:7px 12px}
++    #toggle{float:right;background:#c7ee99;color:#172411;font-weight:bold}
++    section{clear:both;width:min(580px,90vw);box-sizing:border-box;padding:14px;background:#181d1d;border:1px solid #566258;border-radius:12px;box-shadow:0 8px 32px #0008}
++    .decks{display:flex;gap:10px}.deck{flex:1;min-width:0}.deck b,.title,small{display:block;margin:5px 0}.title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++    iframe{width:100%;height:200px;border:0;display:block}.slot:empty{display:none}input{vertical-align:middle;max-width:100%}.mix{display:flex;align-items:center;gap:8px;margin:12px 0}.mix input{flex:1}small{color:#d9e8cb}
++    section{max-height:calc(100vh - 140px);overflow:auto}.eq{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.eq label,.eq output{display:block;font-size:12px}.eq input{width:100%;margin:3px 0}
++    select,dialog{background:#222927;color:#eff4ee;border:1px solid #708070;border-radius:7px;padding:5px}dialog{padding:18px;max-width:360px}dialog::backdrop{background:#0009}.options{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
++  </style><button id="toggle" aria-expanded="false">Mesa DJ</button><section hidden>
++    <div class="decks"></div><label class="mix">A <input id="cross" aria-label="Crossfader" type="range" value="50"> B</label>
++    <div class="options"><button id="connect">Conectar Hercules</button><label>Jog wheel <select id="mode"><option value="both">Tempo + scratch</option><option value="time">Só tempo</option><option value="scratch">Só scratch</option><option value="off">Desligada</option></select></label>
++    <label><input type="checkbox" id="ask"> Escolher deck ao clicar na capa</label></div><small id="status" role="status">Use A ou B ao lado de uma música na busca ou na playlist.</small>
++  </section><dialog><strong>Carregar em qual deck?</strong><p id="choice-title"></p><button value="A">Deck A</button> <button value="B">Deck B</button> <button value="">Cancelar</button></dialog>`;
++  document.body.append(host);
++  const get = s => root.querySelector(s);
++  const status = message => { get('#status').textContent = message; };
++  const mode = get('#mode');
++  mode.value = ['time','scratch','off'].includes(prefs.wheel) ? prefs.wheel : 'both';
++  mode.onchange = () => { prefs.wheel = mode.value; save(); };
++  const ask = get('#ask');
++  ask.checked = prefs.choose !== false;
++  ask.onchange = () => { prefs.choose = ask.checked; save(); };
++  const send = (d, data) => d.el.querySelector('iframe')?.contentWindow?.postMessage({herculesDeck:true,...data},'https://www.youtube.com');
++  const bands = d => send(d,{bands:d.bands.map(input => Number(input.value))});
++  const decks = ['A','B'].map(letter => {
++    const el = document.createElement('div');
++    el.className = 'deck';
++    el.innerHTML = `<b>Deck ${letter}</b><span class="title">Vazio</span><div class="slot"></div><button disabled>Tocar</button>
++      <label>Volume <input aria-label="Volume do deck ${letter}" type="range" value="80"></label>`;
++    get('.decks').append(el);
++    const d = {el, letter, volume: el.querySelector('input'), play: el.querySelector('button'), player:null, ready:false, token:0, bands:[]};
++    const eq = document.createElement('div');
++    eq.className = 'eq';
++    for (const name of ['Grave','Médio','Agudo']) {
++      const label = document.createElement('label');
++      label.innerHTML = name + '<input type="range" min="-24" max="12" value="0" step="0.5"><output>0 dB</output>';
++      const slider = label.querySelector('input');
++      slider.setAttribute('aria-label',name + ' do deck ' + letter);
++      slider.oninput = () => { label.querySelector('output').textContent = slider.value + ' dB'; bands(d); };
++      slider.ondblclick = () => { slider.value = '0'; slider.oninput(); };
++      d.bands.push(slider);
++      eq.append(label);
++    }
++    el.append(eq);
++    return d;
++  });
++  function mix() {
++    const angle = Number(get('#cross').value) * Math.PI / 200;
++    decks.forEach((d,i) => {
++      if (d.ready) d.player.setVolume(Math.round(Number(d.volume.value) * (i ? Math.sin(angle) : Math.cos(angle))));
++    });
++  }
++  function open(show) {
++    get('section').hidden = !show;
++    get('#toggle').setAttribute('aria-expanded',String(show));
++  }
++  get('#toggle').onclick = () => open(get('section').hidden);
++  get('#cross').oninput = mix;
++  function engineMessage(event) {
++    if (event.origin !== 'https://www.youtube.com' || !event.data?.herculesAudio) return;
++    const d = decks.find(d => d.el.querySelector('iframe')?.contentWindow === event.source);
++    if (!d) return;
++    if (event.data.herculesAudio === 'hello') bands(d);
++    if (['error','eq-only'].includes(event.data.herculesAudio)) status('Processamento de áudio limitado no deck ' + d.letter + '.');
++  }
++  window.addEventListener('message',engineMessage);
++  for (const d of decks) {
++    d.volume.oninput = mix;
++    d.play.onclick = () => {
++      if (!d.ready) return;
++      if ([1,3].includes(d.player.getPlayerState())) d.player.pauseVideo();
++      else { document.querySelector('video')?.pause(); d.player.playVideo(); }
++    };
++  }
++  async function load(d, song) {
++    const token = ++d.token;
++    clearTimeout(d.seekTimer);
++    d.position = undefined;
++    d.lastTick = 0;
++    open(true);
++    d.ready = false;
++    d.player?.destroy();
++    d.player = null;
++    d.play.disabled = true;
++    d.play.textContent = 'Tocar';
++    d.el.querySelector('.title').textContent = song.name;
++    status('Carregando deck ' + d.letter + '…');
++    try {
++      const api = await playerApi();
++      if (token !== d.token) return;
++      const target = document.createElement('div');
++      d.el.querySelector('.slot').replaceChildren(target);
++      d.player = new api.Player(target, {videoId:song.id, playerVars:{origin:location.origin,playsinline:1}, events:{
++        onReady: () => {
++          if (token !== d.token) return;
++          d.ready = true; d.play.disabled = false; mix();
++          bands(d);
++          status('Deck ' + d.letter + ' pronto.');
++        },
++        onStateChange: ({data, target}) => {
++          if (token !== d.token) return;
++          if (data === 1) document.querySelector('video')?.pause();
++          d.play.textContent = [1,3].includes(data) ? 'Pausar' : 'Tocar';
++          const name = target.getVideoData()?.title;
++          if (name) d.el.querySelector('.title').textContent = name;
++        },
++        onError: ({data}) => { if (token === d.token) status('YouTube não reproduziu esta faixa no deck ' + d.letter + ' (' + data + '). Escolha outra faixa.'); }
++      }});
++    } catch (e) { if (token === d.token) status(e.message); }
++  }
++  function decorate(row) {
++    if (row.querySelector('.hercules-load') || !track(row)) return;
++    const box = document.createElement('span');
++    box.className = 'hercules-load';
++    box.style.cssText = 'display:inline-flex;gap:3px;z-index:2;position:relative;align-self:center;margin:0 6px';
++    for (const d of decks) {
++      const button = document.createElement('button');
++      button.textContent = d.letter;
++      button.title = 'Carregar no deck ' + d.letter;
++      button.setAttribute('aria-label',button.title);
++      button.style.cssText = 'background:#253025;color:#d7f2bf;border:1px solid #6d8064;padding:4px 8px;border-radius:5px;cursor:pointer';
++      button.onclick = event => {
++        event.preventDefault(); event.stopPropagation();
++        const song = track(row);
++        if (song) load(d,song);
++      };
++      box.append(button);
++    }
++    row.append(box);
++  }
++  let pending = 0;
++  const scan = () => { pending = 0; document.querySelectorAll(rows).forEach(decorate); };
++  const observer = new MutationObserver(() => { if (!pending) pending = window.setTimeout(scan,250); });
++  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['href']});
++  scan();
++  let selected;
++  const dialog = get('dialog');
++  dialog.onclick = event => {
++    if (!(event.target instanceof HTMLButtonElement)) return;
++    const d = decks.find(d => d.letter === event.target.value);
++    dialog.close();
++    if (selected && d) load(d,selected);
++    selected = undefined;
++  };
++  function choose(event) {
++    if (!ask.checked || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
++    const path = event.composedPath().filter(el => el instanceof Element);
++    const row = path.find(el => el.matches(rows));
++    if (!row || !path.slice(0,path.indexOf(row)).some(el => el.matches('img,ytmusic-thumbnail-renderer,ytmusic-item-thumbnail-overlay-renderer,ytmusic-play-button-renderer,[id*="thumbnail"],#play-button'))) return;
++    const song = track(row);
++    if (!song) return;
++    event.preventDefault();
++    event.stopImmediatePropagation();
++    selected = song;
++    get('#choice-title').textContent = song.name;
++    if (!dialog.open) dialog.showModal();
++  }
++  window.addEventListener('click',choose,true);
++  function wheel(d, ticks) {
++    if (!d.ready || !ticks || mode.value === 'off') return;
++    const now = performance.now();
++    const gap = Math.min(150,Math.max(5, now - (d.lastTick || now-100)));
++    d.lastTick = now;
++    const speed = ticks * (60000 / (128 * 33.333)) / gap;
++    if (mode.value === 'scratch' || mode.value === 'both' && Math.abs(speed) >= 0.85) {
++      send(d,{speed:Math.sign(speed) * Math.min(4,Math.max(0.3,Math.abs(speed)))});
++      return;
++    }
++    const duration = d.player.getDuration();
++    if (!(duration > 0)) return;
++    d.position = Math.max(0,Math.min(duration,(d.position ?? d.player.getCurrentTime()) + ticks * 0.05));
++    // Coalesce a burst so network-backed seeks do not interrupt each other.
++    clearTimeout(d.seekTimer);
++    d.seekTimer = setTimeout(() => { d.player.seekTo(d.position,true); d.position = undefined; },80);
++  }
++  let access;
++  const ports = new Set();
++  function midi({data:[s, key, value]}) {
++    if ((s & 240) === 144 && value && [22,48].includes(key)) decks[Number(key === 48)].play.click();
++    if ((s & 240) !== 176) return;
++    if (key === 50 || key === 51) { wheel(decks[key-50],value > 64 ? value-128 : value); return; }
++    if ((key >= 55 && key <= 57) || (key >= 60 && key <= 62)) {
++      const right = key >= 60;
++      const slider = decks[Number(right)].bands[(right ? 62 : 57)-key];
++      const db = value < 64 ? (value-64)*24/64 : (value-64)*12/63;
++      slider.value = String(Math.round(db*2)/2);
++      slider.oninput();
++      return;
++    }
++    const slider = ({54:decks[0].volume,59:decks[1].volume,58:get('#cross')})[key];
++    if (slider) { slider.value = String(Math.round(value * 100 / 127)); mix(); }
++  }
++  get('#connect').onclick = async () => {
++    try {
++      access = await navigator.requestMIDIAccess();
++      if (!host.isConnected) return;
++      const bind = () => {
++        const inputs = [...access.inputs.values()].filter(p => /instinct/i.test(p.name) && p.state === 'connected');
++        for (const p of inputs) { ports.add(p); p.onmidimessage = midi; }
++        status(inputs[0]?.name || 'Conecte a DJControl Instinct por USB.');
++      };
++      access.onstatechange = bind; bind();
++    } catch { status('Acesso MIDI indisponível. Confira a permissão e o driver Hercules.'); }
++  };
++  active = () => {
++    observer.disconnect(); clearTimeout(pending);
++    window.removeEventListener('message',engineMessage);
++    window.removeEventListener('click',choose,true);
++    if (access) access.onstatechange = null;
++    for (const p of ports) p.onmidimessage = null;
++    document.querySelectorAll('.hercules-load').forEach(el => el.remove());
++    for (const d of decks) { clearTimeout(d.seekTimer); ++d.token; d.player?.destroy(); }
++    host.remove();
++  };
++}
++export function stop() { active?.(); active = undefined; }
+diff --git a/src/plugins/hercules-dj/vinyl.js b/src/plugins/hercules-dj/vinyl.js
+new file mode 100644
+index 0000000..5b11427
+--- /dev/null
++++ b/src/plugins/hercules-dj/vinyl.js
+@@ -0,0 +1,39 @@
++// A short stereo history lets the wheel replay actual audio in either direction.
++class HerculesVinyl extends AudioWorkletProcessor {
++  constructor() {
++    super();
++    this.length = Math.ceil(sampleRate * 2);
++    this.history = [new Float32Array(this.length), new Float32Array(this.length)];
++    this.written = 0;
++    this.remaining = 0;
++    this.speed = 1;
++    this.blend = 0;
++    this.port.onmessage = ({data}) => {
++      if (!this.remaining) this.cursor = Math.max(0,this.written - sampleRate * 0.24);
++      this.speed = data;
++      this.remaining = Math.round(sampleRate * 0.12);
++    };
++  }
++  process([input], [output]) {
++    for (let i = 0; i < output[0].length; i++) {
++      const index = this.written % this.length;
++      this.blend = Math.min(1,Math.max(0,this.blend + (this.remaining ? 1 : -1) / (sampleRate * 0.006)));
++      for (let ch = 0; ch < output.length; ch++) {
++        const live = (input[ch] || input[0])?.[i] || 0;
++        const buffer = this.history[ch];
++        buffer[index] = live;
++        if (this.blend) {
++          const sample = Math.floor(this.cursor);
++          const fraction = this.cursor - sample;
++          const scratch = buffer[sample % this.length] * (1-fraction) + buffer[(sample+1) % this.length] * fraction;
++          output[ch][i] = live + this.blend * (scratch-live);
++        } else output[ch][i] = live;
++      }
++      this.written++;
++      if (this.blend) this.cursor = Math.max(0,this.written-this.length+1,Math.min(this.written-1,this.cursor+this.speed));
++      if (this.remaining) this.remaining--;
++    }
++    return true;
++  }
++}
++registerProcessor('hercules-vinyl', HerculesVinyl);
+diff --git a/src/plugins/sponsorblock/index.ts b/src/plugins/sponsorblock/index.ts
+index d562263..2852a66 100644
+--- a/src/plugins/sponsorblock/index.ts
++++ b/src/plugins/sponsorblock/index.ts
+@@ -28,7 +28,7 @@ export default createPlugin({
+   description: () => t('plugins.sponsorblock.description'),
+   restartNeeded: true,
+   config: {
+-    enabled: false,
++    enabled: true,
+     apiURL: 'https://sponsor.ajay.app',
+     categories: [
+       'sponsor',
+@@ -74,19 +74,26 @@ export default createPlugin({
+     const config = await getConfig();
+ 
+     const { apiURL, categories } = config;
++    ipc.removeHandler('instinct:sponsor-segments');
++    ipc.handle('instinct:sponsor-segments', async (id: string) =>
++      /^[\w-]{11}$/.test(id) && (await getConfig()).enabled
++        ? fetchSegments(apiURL, categories, id)
++        : []);
+ 
++    let revision = 0;
+     ipc.on('peard:video-src-changed', async (data: GetPlayerResponse) => {
++      const request = ++revision;
+       const segments = await fetchSegments(
+         apiURL,
+         categories,
+         data?.videoDetails?.videoId,
+       );
+-      ipc.send('sponsorblock-skip', segments);
++      if (request === revision) ipc.send('sponsorblock-skip', segments);
+     });
+   },
+   renderer: {
+     timeUpdateListener: (e: Event) => {
+-      if (e.target instanceof HTMLVideoElement) {
++      if (e.target instanceof HTMLVideoElement && !document.querySelector('#movie_player.ad-showing')) {
+         const target = e.target;
+ 
+         for (const segment of currentSegments) {
+diff --git a/src/preload.ts b/src/preload.ts
+index 56b7d4c..93763f7 100644
+--- a/src/preload.ts
++++ b/src/preload.ts
+@@ -6,6 +6,13 @@ import {
+ } from 'electron';
+ import is from 'electron-is';
+ 
++if (process.env.INSTINCT_PLUGIN_HOST === '1' && location.origin === 'https://music.youtube.com') {
++  contextBridge.exposeInMainWorld('consolePlayer', {
++    report: (state: unknown) => ipcRenderer.send('telemetry', state),
++    listen: (callback: (message: unknown) => void) => ipcRenderer.on('control', (_, message) => callback(message)),
++  });
++}
++
+ import { loadI18n, setLanguage } from '@/i18n';
+ 
+ import * as config from './config';
+diff --git a/src/providers/protocol-handler.ts b/src/providers/protocol-handler.ts
+index 6bbe3ab..009463a 100644
+--- a/src/providers/protocol-handler.ts
++++ b/src/providers/protocol-handler.ts
+@@ -4,8 +4,7 @@ import { app, type BrowserWindow } from 'electron';
+ 
+ import { getSongControls } from './song-controls';
+ 
+-export const APP_PROTOCOL =
+-  '\u0079\u006f\u0075\u0074\u0075\u0062\u0065\u006d\u0075\u0073\u0069\u0063';
++export const APP_PROTOCOL = 'mumusic-dj';
+ 
+ let protocolHandler: ((cmd: string, ...args: string[]) => void) | undefined;
+ 
+@@ -37,3 +36,4 @@ export function changeProtocolHandler(
+ ) {
+   protocolHandler = f;
+ }
++
+diff --git a/src/renderer.ts b/src/renderer.ts
+index 37933c3..bc5a76d 100644
+--- a/src/renderer.ts
++++ b/src/renderer.ts
+@@ -310,9 +310,21 @@ async function onApiLoaded() {
+   );
+ 
+   const video = document.querySelector('video')!;
+-  const audioContext = new AudioContext();
++  const nativeContext = new AudioContext();
++  const deckInput = 'consolePlayer' in window ? nativeContext.createGain() : null;
++  const audioContext = deckInput ? new Proxy(nativeContext, {
++    get(target, prop) {
++      if (prop === 'destination') return deckInput;
++      const value = Reflect.get(target, prop, target);
++      return typeof value === 'function' ? value.bind(target) : value;
++    },
++  }) : nativeContext;
+   const audioSource = audioContext.createMediaElementSource(video);
+   audioSource.connect(audioContext.destination);
++  if (deckInput) {
++    deckInput.connect(nativeContext.destination);
++    Object.assign(window, { instinctPluginGraph: { context: nativeContext, input: deckInput, video } });
++  }
+ 
+   for (const [id, plugin] of Object.entries(getAllLoadedRendererPlugins())) {
+     if (typeof plugin.renderer !== 'function') {

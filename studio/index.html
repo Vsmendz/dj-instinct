@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Instinct Studio</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><strong><i>≋</i> Instinct Studio</strong><button id="connect">Conectar Hercules</button></header>
+<main><div class="heading"><h1>Mesa de mixagem</h1><span id="midi" role="status">Controle pelo mouse</span></div>
+<div id="decks"></div>
+<section class="mix"><h2>Mixer</h2><label for="cross">Crossfader</label><div class="rail"><b>A</b><input type="range" id="cross" min="0" max="100" value="50"><b>B</b></div></section>
+<section><h2>Biblioteca</h2><p>Use os loops locais ou carregue uma faixa por link.</p>
+<form id="source"><input id="link" type="url" required aria-label="Link de streaming" placeholder="Cole o link da música ou transmissão"><select id="dest" aria-label="Deck de destino"><option value="0">Deck A</option><option value="1">Deck B</option></select><button>Carregar</button></form><small id="notice" role="status"></small>
+<div id="stations"></div><a href="https://music.youtube.com/search" target="_blank" rel="noopener">Buscar no YouTube Music ↗</a> <button id="plugins">Abrir MuMusic DJ com plugins</button></section>
+</main><template id="deck"><section class="deck"><div class="deckhead"><b class="letter"></b><span class="state" role="status">Em espera</span></div><h2 class="title"></h2><div class="stage"><div class="disc"><i></i></div></div><div class="transport"><button class="play">▶ Tocar</button><label>Volume <input class="volume" type="range" min="0" max="100" value="80"><span class="level"></span></label></div></section></template></body></html>
+
